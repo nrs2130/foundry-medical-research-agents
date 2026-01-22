@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "pubmed": {
+      "command": "python",
+      "args": ["-m", "src.main"],
+      "workingDirectory": "./pubmed-mcp",
+      "env": {
+        "PUBMED_API_KEY": "6e693896b98a49a9a300d75e3b3bc8404d08",
+        "PUBMED_EMAIL": "nrs2130@gmail.com",
+        "LOG_LEVEL": "info",
+        "CACHE_TTL": "300",
+        "CACHE_MAX_SIZE": "1000",
+        "RATE_LIMIT": "3.0"
+      }
+    }
+  }
+}
