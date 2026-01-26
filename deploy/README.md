@@ -94,14 +94,22 @@ python deploy_full_stack.py --config deployment_config.json --step containers
 python deploy_full_stack.py --config deployment_config.json --step agents
 ```
 
-### 3. Create MCP Connections in Foundry
+### 3. Create MCP Connections in Foundry (Two Options)
 
-After containers are deployed, you must manually create MCP connections:
+**Option A: Create connections in Portal FIRST (Recommended for auth)**
 
-1. Go to https://ai.azure.com
-2. Open your project
-3. Go to **Settings** → **Connected resources**
-4. Click **+ Connection** for each MCP server:
+If your MCP servers need authentication (API keys, tokens), create connections first:
+
+1. Go to https://ai.azure.com → Your project → **Settings** → **Connected resources**
+2. Add MCP connections with authentication details
+3. Run `deploy_agents.py` - it references these connection IDs
+
+**Option B: Direct URL (No auth required)**
+
+If your MCP servers are public/unauthenticated, the script can attach them directly 
+using just `server_url` + `server_label` without a connection ID.
+
+After containers are deployed, if using Option A, create MCP connections:
 
 | Connection Name | Type | URL |
 |----------------|------|-----|

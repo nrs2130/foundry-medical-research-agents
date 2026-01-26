@@ -56,17 +56,29 @@ def load_mcp_urls(config_path: str) -> dict:
 def create_mcp_tool_definition(
     server_label: str,
     server_url: str,
-    connection_id: str
+    connection_id: str = None
 ) -> dict:
-    """Create an MCP tool definition for Foundry."""
-    return {
+    """Create an MCP tool definition for Foundry.
+    
+    Args:
+        server_label: Label for the MCP server (e.g., "pubmed_tools")
+        server_url: URL of the MCP server
+        connection_id: Optional - reference to a Foundry connection that stores auth.
+                      If None, connects directly to server_url (for unauthenticated servers)
+    """
+    tool_def = {
         "type": "mcp",
         "server_label": server_label,
         "server_url": server_url,
         "allowed_tools": [],  # Empty = allow all tools
         "require_approval": "never",
-        "project_connection_id": connection_id
     }
+    
+    # Only include connection_id if provided (needed for authenticated servers)
+    if connection_id:
+        tool_def["project_connection_id"] = connection_id
+    
+    return tool_def
 
 
 def create_mcp_agent(
