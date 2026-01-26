@@ -9,13 +9,21 @@ variants, and proteomics information.
 """
 import os
 import json
+import asyncio
+import uuid
 import httpx
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import JSONResponse, StreamingResponse
 import uvicorn
 from typing import Optional, List
 
 app = FastAPI(title="UniProt MCP Server")
+
+# Global message queue for root SSE
+root_message_queue = None
+
+# SSE session storage for MCP connections
+sse_sessions = {}
 
 # UniProt API base URL
 UNIPROT_API_BASE = "https://rest.uniprot.org"
@@ -505,6 +513,164 @@ TOOL_HANDLERS = {
 async def health_check():
     """Health check endpoint."""
     return {"status": "ok"}
+
+
+# =============================================================================
+# Root SSE endpoint for Azure AI Foundry MCP integration
+# =============================================================================
+
+@app.get("/")
+async def root_sse(request: Request):
+    """Root endpoint that serves SSE for MCP communication."""
+    global root_message_queue
+    root_message_queue = asyncio.Queue()
+    
+    async def event_generator():
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    message = await asyncio.wait_for(root_message_queue.get(), timeout=30.0)
+                    yield f"event: message\ndata: {json.dumps(message)}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+        except asyncio.CancelledError:
+            pass
+    
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/")
+async def root_post(request: Request):
+    """Handle JSON-RPC messages posted to root."""
+    global root_message_queue
+    
+    try:
+        body = await request.json()
+        method = body.get("method")
+        params = body.get("params", {})
+        request_id = body.get("id")
+        
+        if method == "initialize":
+            result = {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": "uniprot-mcp-server", "version": "1.0.0"}
+            }
+        elif method == "tools/list":
+            result = {"tools": TOOLS}
+        elif method == "tools/call":
+            tool_name = params.get("name")
+            arguments = params.get("arguments", {})
+            if tool_name not in TOOL_HANDLERS:
+                response = {"jsonrpc": "2.0", "error": {"code": -32601, "message": f"Unknown tool: {tool_name}"}, "id": request_id}
+            else:
+                tool_result = await TOOL_HANDLERS[tool_name](arguments)
+                result = {"content": [{"type": "text", "text": json.dumps(tool_result, indent=2)}]}
+        else:
+            response = {"jsonrpc": "2.0", "error": {"code": -32601, "message": f"Unknown method: {method}"}, "id": request_id}
+            if root_message_queue:
+                await root_message_queue.put(response)
+                return JSONResponse(content={"status": "accepted"}, status_code=202)
+            return JSONResponse(content=response)
+        
+        response = {"jsonrpc": "2.0", "result": result, "id": request_id}
+        
+        if root_message_queue:
+            await root_message_queue.put(response)
+            return JSONResponse(content={"status": "accepted"}, status_code=202)
+        return JSONResponse(content=response)
+        
+    except Exception as e:
+        return JSONResponse(content={"jsonrpc": "2.0", "error": {"code": -32603, "message": str(e)}, "id": None})
+
+
+# =============================================================================
+# /sse endpoint - Standard MCP SSE Transport Protocol for Azure AI Foundry
+# =============================================================================
+
+@app.get("/sse")
+async def sse_endpoint(request: Request):
+    """SSE endpoint implementing MCP SSE transport protocol for Foundry."""
+    session_id = str(uuid.uuid4())
+    message_queue = asyncio.Queue()
+    sse_sessions[session_id] = message_queue
+    
+    host = request.headers.get("x-forwarded-host", request.headers.get("host", "localhost"))
+    scheme = request.headers.get("x-forwarded-proto", "https")
+    message_endpoint = f"{scheme}://{host}/sse/message/{session_id}"
+    
+    async def event_generator():
+        try:
+            yield f"event: endpoint\ndata: {message_endpoint}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    message = await asyncio.wait_for(message_queue.get(), timeout=30.0)
+                    yield f"event: message\ndata: {json.dumps(message)}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+        except asyncio.CancelledError:
+            pass
+        finally:
+            if session_id in sse_sessions:
+                del sse_sessions[session_id]
+    
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/sse/message/{session_id}")
+async def sse_message_handler(session_id: str, request: Request):
+    """Handle JSON-RPC messages for an SSE session."""
+    if session_id not in sse_sessions:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    message_queue = sse_sessions[session_id]
+    
+    try:
+        body = await request.json()
+        method = body.get("method")
+        params = body.get("params", {})
+        request_id = body.get("id")
+        
+        if method == "initialize":
+            result = {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": "uniprot-mcp-server", "version": "1.0.0"}
+            }
+        elif method == "tools/list":
+            result = {"tools": TOOLS}
+        elif method == "tools/call":
+            tool_name = params.get("name")
+            arguments = params.get("arguments", {})
+            if tool_name not in TOOL_HANDLERS:
+                response = {"jsonrpc": "2.0", "error": {"code": -32601, "message": f"Unknown tool: {tool_name}"}, "id": request_id}
+                await message_queue.put(response)
+                return JSONResponse(content={"status": "accepted"}, status_code=202)
+            tool_result = await TOOL_HANDLERS[tool_name](arguments)
+            result = {"content": [{"type": "text", "text": json.dumps(tool_result, indent=2)}]}
+        else:
+            response = {"jsonrpc": "2.0", "error": {"code": -32601, "message": f"Unknown method: {method}"}, "id": request_id}
+            await message_queue.put(response)
+            return JSONResponse(content={"status": "accepted"}, status_code=202)
+        
+        response = {"jsonrpc": "2.0", "result": result, "id": request_id}
+        await message_queue.put(response)
+        return JSONResponse(content={"status": "accepted"}, status_code=202)
+        
+    except Exception as e:
+        return JSONResponse(content={"jsonrpc": "2.0", "error": {"code": -32603, "message": str(e)}, "id": None})
 
 
 @app.get("/tools")

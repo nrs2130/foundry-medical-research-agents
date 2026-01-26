@@ -1,0 +1,110 @@
+{
+    "_comment": "=== EDIT THESE FOR YOUR ENVIRONMENT ===",
+    
+    "environment_name": "dev",
+    
+    "_azure_comment": "=== AZURE SUBSCRIPTION & RESOURCE GROUP ===",
+    "azure_subscription_id": "YOUR_SUBSCRIPTION_ID_HERE",
+    "azure_resource_group": "rg-medaffairs-dev",
+    "azure_location": "eastus",
+    
+    "_infra_comment": "=== CONTAINER INFRASTRUCTURE (leave empty to auto-create) ===",
+    "container_apps_environment": "",
+    "container_registry": "",
+    
+    "_foundry_comment": "=== AZURE AI FOUNDRY PROJECT ===",
+    "foundry_project_endpoint": "https://YOUR_RESOURCE.services.ai.azure.com/api/projects/YOUR_PROJECT",
+    "foundry_project_name": "your-project-name",
+    
+    "mcp_servers": {
+        "pubmed": {
+            "name": "pubmed-mcp-server",
+            "source_dir": "pubmed-mcp",
+            "port": 8000,
+            "connection_name": "pubmed-tools",
+            "env_vars": {
+                "PUBMED_API_KEY": "",
+                "PUBMED_EMAIL": "",
+                "LOG_LEVEL": "info"
+            }
+        },
+        "clinicaltrials": {
+            "name": "clinicaltrials-mcp-server",
+            "source_dir": "clinicaltrials-mcp",
+            "port": 8000,
+            "connection_name": "clinicaltrials-tools",
+            "env_vars": {
+                "LOG_LEVEL": "info"
+            }
+        },
+        "openfda": {
+            "name": "openfda-mcp-server",
+            "source_dir": "openfda-mcp",
+            "port": 8000,
+            "connection_name": "openfda-tools",
+            "env_vars": {
+                "LOG_LEVEL": "info"
+            }
+        },
+        "uniprot": {
+            "name": "uniprot-mcp-server",
+            "source_dir": "uniprot-mcp",
+            "port": 8000,
+            "connection_name": "uniprot-tools",
+            "env_vars": {
+                "LOG_LEVEL": "info"
+            }
+        }
+    },
+    
+    "agents": {
+        "pubmed_agent": {
+            "name": "PubMed-agent",
+            "model": "gpt-4.1",
+            "mcp_connection": "pubmed-tools",
+            "instructions": "You are a PubMed research assistant. Use the pubmed_tools to search medical literature and provide evidence-based answers."
+        },
+        "clinicaltrials_agent": {
+            "name": "ClinicalTrials-Research-agent",
+            "model": "gpt-4.1",
+            "mcp_connection": "clinicaltrials-tools",
+            "instructions": "You are a clinical trials research assistant. Use clinicaltrials_tools to search ClinicalTrials.gov for trial data."
+        },
+        "openfda_agent": {
+            "name": "OpenFDA-Drug-Bank-agent",
+            "model": "gpt-4.1",
+            "mcp_connection": "openfda-tools",
+            "instructions": "You are an FDA drug safety assistant. Use openfda_tools to search FDA adverse event data, drug labels, and safety signals."
+        },
+        "uniprot_agent": {
+            "name": "UniProt-agent",
+            "model": "gpt-4.1",
+            "mcp_connection": "uniprot-tools",
+            "instructions": "You are a protein/molecular research assistant. Use uniprot_tools to search UniProt for protein data and drug targets."
+        },
+        "evidence_grader": {
+            "name": "Evidence-Grader-agent",
+            "model": "gpt-4.1",
+            "mcp_connection": null,
+            "instructions": "You are an evidence grading specialist. Assess evidence quality using the GRADE framework (High, Moderate, Low, Very Low). Evaluate study design, risk of bias, consistency, directness, and precision."
+        },
+        "compliance_checker": {
+            "name": "Compliance-Checker-agent",
+            "model": "gpt-4.1",
+            "mcp_connection": null,
+            "instructions": "You are an MLR (Medical, Legal, Regulatory) compliance specialist. Review content for: claims supported by evidence, off-label information, fair balance, and promotional language concerns."
+        },
+        "insight_synthesizer": {
+            "name": "Insight-Synthesizer-agent",
+            "model": "gpt-4.1",
+            "mcp_connection": null,
+            "instructions": "You are a medical affairs insight synthesizer. Create comprehensive synthesis reports including: Executive Summary, Key Findings, Evidence Quality, Compliance Notes, and Actionable Recommendations."
+        },
+        "orchestrator": {
+            "name": "MedAffairs-Orchestrator-agent",
+            "model": "gpt-4.1",
+            "mcp_connections": ["pubmed-tools", "clinicaltrials-tools", "openfda-tools", "uniprot-tools"],
+            "instructions": "ORCHESTRATOR_INSTRUCTIONS"
+        }
+    }
+}

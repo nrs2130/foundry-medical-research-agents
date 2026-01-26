@@ -1,0 +1,29 @@
+# Medical Affairs Multi-Agent Workflow Requirements
+# Microsoft Agent Framework for orchestration (bypasses Foundry YAML workflow bug)
+
+# Microsoft Agent Framework with Azure AI / Foundry support
+# NOTE: --pre flag required during preview!
+# pip install agent-framework-azure-ai --pre
+agent-framework-azure-ai
+
+# Azure SDK for Foundry deployment
+azure-identity>=1.15.0
+azure-ai-projects>=1.0.0b5
+openai>=1.35.0
+
+# MCP (Model Context Protocol) support
+mcp>=1.0.0
+
+# Async support
+anyio>=4.0.0
+httpx>=0.27.0
+
+# YAML processing
+pyyaml>=6.0
+
+# Environment management
+python-dotenv>=1.0.0
+
+# Optional: For local development and testing
+pytest>=8.0.0
+pytest-asyncio>=0.23.0

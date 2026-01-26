@@ -1,0 +1,3 @@
+# Deployment package dependencies
+azure-identity>=1.15.0
+azure-ai-projects>=1.0.0b1

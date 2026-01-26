@@ -1,0 +1,95 @@
+{
+    "_comment": "=== PRODUCTION ENVIRONMENT EXAMPLE ===",
+    "_instructions": "Copy this file, rename to deployment_config.json, and fill in values",
+    
+    "environment_name": "prod",
+    
+    "_azure_comment": "=== AZURE SUBSCRIPTION & RESOURCE GROUP ===",
+    "azure_subscription_id": "REPLACE_WITH_PROD_SUBSCRIPTION_ID",
+    "azure_resource_group": "rg-medaffairs-prod",
+    "azure_location": "eastus",
+    
+    "_infra_comment": "=== CONTAINER INFRASTRUCTURE ===",
+    "container_apps_environment": "cae-prod-medaffairs",
+    "container_registry": "acrprodmedaffairs",
+    
+    "_foundry_comment": "=== AZURE AI FOUNDRY PROJECT ===",
+    "foundry_project_endpoint": "https://YOUR_PROD_AI_RESOURCE.services.ai.azure.com/api/projects/YOUR_PROD_PROJECT",
+    "foundry_project_name": "medaffairs-prod",
+    
+    "mcp_servers": {
+        "pubmed": {
+            "name": "pubmed-mcp-server",
+            "source_dir": "pubmed-mcp",
+            "port": 8000,
+            "connection_name": "pubmed-tools",
+            "env_vars": {
+                "PUBMED_API_KEY": "REPLACE_WITH_NCBI_API_KEY",
+                "PUBMED_EMAIL": "medaffairs@yourcompany.com",
+                "LOG_LEVEL": "warning"
+            }
+        },
+        "clinicaltrials": {
+            "name": "clinicaltrials-mcp-server",
+            "source_dir": "clinicaltrials-mcp",
+            "port": 8000,
+            "connection_name": "clinicaltrials-tools",
+            "env_vars": {
+                "LOG_LEVEL": "warning"
+            }
+        },
+        "openfda": {
+            "name": "openfda-mcp-server",
+            "source_dir": "openfda-mcp",
+            "port": 8000,
+            "connection_name": "openfda-tools",
+            "env_vars": {
+                "LOG_LEVEL": "warning"
+            }
+        },
+        "uniprot": {
+            "name": "uniprot-mcp-server",
+            "source_dir": "uniprot-mcp",
+            "port": 8000,
+            "connection_name": "uniprot-tools",
+            "env_vars": {
+                "LOG_LEVEL": "warning"
+            }
+        }
+    },
+    
+    "agents": {
+        "mcp_agents": [
+            {
+                "name": "PubMed-agent",
+                "model": "gpt-4.1",
+                "mcp_connection": "pubmed-tools"
+            },
+            {
+                "name": "ClinicalTrials-agent",
+                "model": "gpt-4.1",
+                "mcp_connection": "clinicaltrials-tools"
+            },
+            {
+                "name": "OpenFDA-agent",
+                "model": "gpt-4.1",
+                "mcp_connection": "openfda-tools"
+            },
+            {
+                "name": "UniProt-agent",
+                "model": "gpt-4.1",
+                "mcp_connection": "uniprot-tools"
+            }
+        ],
+        "prompt_agents": [
+            {"name": "EvidenceGrader-agent", "model": "gpt-4.1"},
+            {"name": "ComplianceChecker-agent", "model": "gpt-4.1"},
+            {"name": "InsightSynthesizer-agent", "model": "gpt-4.1"}
+        ],
+        "orchestrator": {
+            "name": "MedAffairs-Orchestrator-agent",
+            "model": "gpt-4.1",
+            "mcp_connections": ["pubmed-tools", "clinicaltrials-tools", "openfda-tools", "uniprot-tools"]
+        }
+    }
+}
